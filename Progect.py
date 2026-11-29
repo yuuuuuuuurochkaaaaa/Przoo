@@ -8,29 +8,32 @@ from PyQt6.QtWidgets import (
 )
 
 
-def init_db():
+def init_db():  # создание таблиц
     con = sqlite3.connect('profile.db')
     cur = con.cursor()
 
     cur.execute("CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value INTEGER)")
-    cur.execute("DROP TABLE IF EXISTS purchases")  # пересоздаём таблицу покупок при каждом запуске
-    cur.execute("""CREATE TABLE purchases (
+
+    # Таблица покупок создается, если её нет , история сохраняется
+    cur.execute("""CREATE TABLE IF NOT EXISTS purchases (
                     id INTEGER PRIMARY KEY AUTOINCREMENT,
                     type TEXT,
                     breed TEXT,
                     price INTEGER,
                     purchase_date TEXT)""")
+
     cur.execute("CREATE TABLE IF NOT EXISTS used_promos (code TEXT PRIMARY KEY)")
 
-    # если баланс ещё не задан — ставим стартовые 5000
+    # Проверка баланса. Если пусто - 5000 рублей
     cur.execute("SELECT value FROM settings WHERE key='balance'")
-    if cur.fetchone() is None:
+    res = cur.fetchone()
+    if res is None:
         cur.execute("INSERT INTO settings (key, value) VALUES ('balance', 5000)")
     con.commit()
     con.close()
 
 
-def get_b():  # текущий баланс
+def get_b():  # Получение текущего баланса
     con = sqlite3.connect('profile.db')
     cur = con.cursor()
     cur.execute("SELECT value FROM settings WHERE key='balance'")
@@ -39,7 +42,7 @@ def get_b():  # текущий баланс
     return bal
 
 
-def upd_b(nb):  # обновление баланса
+def upd_b(nb):  # Обновление баланса в БД
     con = sqlite3.connect('profile.db')
     cur = con.cursor()
     cur.execute("UPDATE settings SET value=? WHERE key='balance'", (nb,))
@@ -54,7 +57,7 @@ class ZooWindow(QWidget):
         self.crt_dbs()
         init_db()
 
-    def ui(self):  # настройка интерфейса
+    def ui(self):  # Создание интерфейса главного окна
         self.setGeometry(300, 300, 400, 400)
         self.setWindowTitle('Зоомагазин')
 
@@ -73,7 +76,7 @@ class ZooWindow(QWidget):
         self.b_prof.move(250, 100)
         self.b_prof.clicked.connect(self.o_prof)
 
-        self.cb = QComboBox(self)  # выпадающий список категорий
+        self.cb = QComboBox(self)
         self.cb.move(50, 180)
         self.cb.resize(300, 30)
         self.cb.addItems(["Кошки/Собаки", "Птицы", "Грызуны"])
@@ -88,18 +91,18 @@ class ZooWindow(QWidget):
         self.b_buy.move(210, 220)
         self.b_buy.clicked.connect(self.buy)
 
-    def crt_dbs(self):  # создание всех трёх баз каталога
+    def crt_dbs(self):  # Вызов функций создания баз данных
         self.crt_pt()
         self.crt_br()
         self.crt_gr()
 
-    def crt_pt(self):  # база кошек и собак
+    def crt_pt(self):  # База кошек и собак
         con = sqlite3.connect('pets.db')
         cur = con.cursor()
         cur.execute("""CREATE TABLE IF NOT EXISTS pets (
                         id INTEGER PRIMARY KEY, type TEXT, breed TEXT, price INTEGER)""")
         cur.execute("SELECT COUNT(*) FROM pets")
-        if cur.fetchone()[0] == 0:  # заполняем только если база пустая
+        if cur.fetchone()[0] == 0:  # Заполнение при первом запуске
             an = [
                 (1, 'Кошка', 'Британская короткошерстная', 15000),
                 (2, 'Кошка', 'Шотландская вислоухая', 20000),
@@ -116,7 +119,7 @@ class ZooWindow(QWidget):
         con.commit()
         con.close()
 
-    def crt_br(self):  # база птиц
+    def crt_br(self):  # База птиц
         con = sqlite3.connect('birds.db')
         cur = con.cursor()
         cur.execute("""CREATE TABLE IF NOT EXISTS birds (
@@ -139,7 +142,7 @@ class ZooWindow(QWidget):
         con.commit()
         con.close()
 
-    def crt_gr(self):  # база грызунов
+    def crt_gr(self):  # База грызунов
         con = sqlite3.connect('griz.db')
         cur = con.cursor()
         cur.execute("""CREATE TABLE IF NOT EXISTS griz (
@@ -162,16 +165,17 @@ class ZooWindow(QWidget):
         con.commit()
         con.close()
 
-    def buy(self):  # логика покупки животного
+    def buy(self):  # Логика покупки
         t = self.t_id.text().strip()
         if not t or not t.isdigit():
-            QMessageBox.warning(self, "Ошибка", "Введите корректный числовой ID.")
+            QMessageBox.warning(self,
+                                "Ошибка", "Введите корректный числовой ID.")
             return
 
         aid = int(t)
         cat = self.cb.currentText()
 
-        # выбор базы по выбранной категории
+        # Определение базы по категории
         if "Кошки" in cat:
             db = 'pets'
         elif "Птицы" in cat:
@@ -186,18 +190,21 @@ class ZooWindow(QWidget):
         con.close()
 
         if not an:
-            QMessageBox.warning(self, "Ошибка", f"В категории '{cat}' нет ID {aid}.")
+            QMessageBox.warning(self,
+                                "Ошибка", f"В категории '{cat}' нет ID {aid}.")
             return
 
         bal = get_b()
         pr = an[3]
 
         if bal < pr:
-            QMessageBox.critical(self, "Ошибка", f"Не хватает денег!\nЦена: {pr}, баланс: {bal}")
+            QMessageBox.critical(self,
+                                 "Ошибка", f"Не хватает денег!\nЦена: {pr}, баланс: {bal}")
             return
 
         r = QMessageBox.question(
-            self, "Подтверждение", f"Купить {an[1]} ({an[2]}) за {pr} руб.?",
+            self,
+            "Подтверждение", f"Купить {an[1]} ({an[2]}) за {pr} руб.?",
             QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No
         )
 
@@ -205,15 +212,16 @@ class ZooWindow(QWidget):
             nb = bal - pr
             upd_b(nb)
 
-            # удаляем купленное животное из каталога
+            # Удаление из каталога
             con = sqlite3.connect(f'{db}.db')
             cur = con.cursor()
             cur.execute(f"DELETE FROM {db} WHERE id=?", (aid,))
             con.commit()
             con.close()
 
-            d = dt.datetime.now().strftime("%d.%m.%Y")
+            d = dt.datetime.now().strftime("%d.%m.%Y")# получение даты
 
+            # Запись в историю
             con = sqlite3.connect('profile.db')
             cur = con.cursor()
             cur.execute("INSERT INTO purchases (type, breed, price, purchase_date) VALUES (?, ?, ?, ?)",
@@ -222,17 +230,19 @@ class ZooWindow(QWidget):
             con.close()
 
             self.t_id.clear()
-            QMessageBox.information(self, "Успех", f"Вы купили {an[1]} ({an[2]})!\nОстаток: {nb} руб.")
+            QMessageBox.information(self,
+                                    "Успех",
+                                    f"Вы купили {an[1]} ({an[2]})!\nОстаток: {nb} руб.")
 
-    def o_pet(self):
+    def o_pet(self):  # Открытие окна питомцев
         self.w = PetsWindow()
         self.w.show()
 
-    def o_prof(self):
+    def o_prof(self):  # Открытие профиля
         self.w = ProfWindow()
         self.w.show()
 
-    def closeEvent(self, e):  # подтверждение выхода
+    def closeEvent(self, e):  # Подтверждение выхода
         r = QMessageBox.question(
             self, 'Выход', 'Закрыть Зоомагазин?',
             QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
@@ -282,9 +292,9 @@ class HistWindow(QWidget):
         ly.addWidget(self.t)
         self.setLayout(ly)
 
-        self.load_data()
+        self.ld()  # Вызов метода загрузки
 
-    def load_data(self):
+    def ld(self):  # Загрузка истории из БД
         con = sqlite3.connect('profile.db')
         cur = con.cursor()
         cur.execute("SELECT type, breed, price, purchase_date FROM purchases")
@@ -292,10 +302,11 @@ class HistWindow(QWidget):
         con.close()
 
         self.t.setRowCount(len(rs))
+
+        # i это номер строки, row эт список значений в этой строке
         for i, row in enumerate(rs):
             for j, val in enumerate(row):
-                text = str(val) if val is not None else "---"  # пустые значения показываем прочерком
-                self.t.setItem(i, j, QTableWidgetItem(text))
+                self.t.setItem(i, j, QTableWidgetItem(str(val)))
 
 
 class BalWindow(QWidget):
@@ -304,7 +315,7 @@ class BalWindow(QWidget):
         self.setGeometry(400, 400, 400, 300)
         self.setWindowTitle('Баланс и промокоды')
 
-        self.p = ["DAY", "DEMOCHKA", "NEW YEAR"]  # доступные промокоды (в верхнем регистре)
+        self.p = ["DAY", "DEMOCHKA", "NEW YEAR"]
 
         self.l1 = QLabel('Ваш баланс:', self)
         self.l1.move(50, 30)
@@ -312,7 +323,7 @@ class BalWindow(QWidget):
 
         self.l2 = QLabel(f'{get_b()} руб.', self)
         self.l2.move(50, 60)
-        self.l2.setStyleSheet("font-size: 24px; font-weight: bold; color: green;")
+        self.l2.setStyleSheet("font-size: 24px; font-weight: bold; color: green;")# Красивая надпись
 
         self.l3 = QLabel('Введите промокод:', self)
         self.l3.move(50, 120)
@@ -326,7 +337,7 @@ class BalWindow(QWidget):
         self.b.resize(280, 40)
         self.b.clicked.connect(self.check)
 
-    def check(self):  # активация промокода
+    def check(self):  # Проверка промокода
         c = self.inp.text().strip().upper()
 
         if c not in self.p:
@@ -340,7 +351,8 @@ class BalWindow(QWidget):
         con.close()
 
         if us is not None:
-            QMessageBox.warning(self, 'Ошибка', 'Этот промокод уже был использован!')
+            QMessageBox.warning(self,
+                                'Ошибка', 'Этот промокод уже был использован!')
             self.inp.clear()
             return
 
@@ -354,11 +366,12 @@ class BalWindow(QWidget):
         con.close()
 
         self.l2.setText(f'{nb} руб.')
-        QMessageBox.information(self, 'Успех!', f'Промокод "{c}" активирован!\n+50 000 руб.')
+        QMessageBox.information(self,
+                                'Успех!', f'Промокод "{c}" активирован!\n+50 000 руб.')
         self.inp.clear()
 
 
-class PetsWindow(QWidget):  # окно выбора категории питомцев
+class PetsWindow(QWidget):
     def __init__(self):
         super().__init__()
         self.setGeometry(350, 350, 300, 200)
@@ -392,7 +405,7 @@ class PetsWindow(QWidget):  # окно выбора категории пито�
         self.w.show()
 
 
-class PetsWin(QWidget):  # таблица кошек и собак
+class PetsWin(QWidget):
     def __init__(self):
         super().__init__()
         self.setGeometry(400, 400, 400, 300)
@@ -402,9 +415,9 @@ class PetsWin(QWidget):  # таблица кошек и собак
         self.t = QTableWidget()
         ly.addWidget(self.t)
         self.setLayout(ly)
-        self.load_data()
+        self.ld()  # Загрузка данных
 
-    def load_data(self):
+    def ld(self):
         con = sqlite3.connect('pets.db')
         cur = con.cursor()
         cur.execute("SELECT * FROM pets")
@@ -420,7 +433,7 @@ class PetsWin(QWidget):  # таблица кошек и собак
                 self.t.setItem(i, j, QTableWidgetItem(str(val)))
 
 
-class BirdsWin(QWidget):  # таблица птиц
+class BirdsWin(QWidget):
     def __init__(self):
         super().__init__()
         self.setGeometry(400, 400, 400, 300)
@@ -430,9 +443,9 @@ class BirdsWin(QWidget):  # таблица птиц
         self.t = QTableWidget()
         ly.addWidget(self.t)
         self.setLayout(ly)
-        self.load_data()
+        self.ld()  # Загрузка данных
 
-    def load_data(self):
+    def ld(self):
         con = sqlite3.connect('birds.db')
         cur = con.cursor()
         cur.execute("SELECT * FROM birds")
@@ -448,7 +461,7 @@ class BirdsWin(QWidget):  # таблица птиц
                 self.t.setItem(i, j, QTableWidgetItem(str(val)))
 
 
-class GrizWin(QWidget):  # таблица грызунов
+class GrizWin(QWidget):
     def __init__(self):
         super().__init__()
         self.setGeometry(400, 400, 400, 300)
@@ -458,9 +471,9 @@ class GrizWin(QWidget):  # таблица грызунов
         self.t = QTableWidget()
         ly.addWidget(self.t)
         self.setLayout(ly)
-        self.load_data()
+        self.ld()  # Загрузка данных
 
-    def load_data(self):
+    def ld(self):
         con = sqlite3.connect('griz.db')
         cur = con.cursor()
         cur.execute("SELECT * FROM griz")

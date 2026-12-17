@@ -481,7 +481,7 @@ class GrizWin(QWidget):
         con.close()
 
         self.t.setColumnCount(4)
-        self.t.setHorizontalHeaderLabels(["ID", "Тип", "Порода", "Цена"])
+        self.t.setHorizontalHeaderLabels(["ID", "Тип", "Порода", "Цена"])#
         self.t.setRowCount(len(rs))
 
         for i, row in enumerate(rs):

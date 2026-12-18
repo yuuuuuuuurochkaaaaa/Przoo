@@ -279,6 +279,10 @@ class ProfWindow(QWidget):
         self.w.show()
 
 
+
+
+
+
 class HistWindow(QWidget):
     def __init__(self):
         super().__init__()
